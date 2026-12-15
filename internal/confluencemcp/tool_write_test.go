@@ -27,7 +27,7 @@ func TestHandleWrite_CreatePage(t *testing.T) {
 	args := WriteArgs{
 		Action: "create",
 		Items: []WriteItem{
-			{SpaceID: "~space1", Title: "New Page", Body: "Hello world"},
+			{SpaceID: "101", Title: "New Page", Body: "Hello world"},
 		},
 	}
 	result, _, err := h.handleWrite(context.Background(), nil, args)
@@ -37,7 +37,7 @@ func TestHandleWrite_CreatePage(t *testing.T) {
 	assert.Contains(t, text, "999")
 
 	// Verify payload fields
-	assert.Equal(t, "~space1", capturedPayload["spaceId"])
+	assert.Equal(t, "101", capturedPayload["spaceId"])
 	assert.Equal(t, "New Page", capturedPayload["title"])
 	body, ok := capturedPayload["body"].(map[string]any)
 	assert.True(t, ok)
@@ -55,7 +55,7 @@ func TestHandleWrite_CreatePage_DryRun(t *testing.T) {
 	args := WriteArgs{
 		Action: "create",
 		Items: []WriteItem{
-			{SpaceID: "~space1", Title: "Draft Page", Body: "Draft content"},
+			{SpaceID: "101", Title: "Draft Page", Body: "Draft content"},
 		},
 		DryRun: true,
 	}
@@ -245,9 +245,9 @@ func TestHandleWrite_BatchItems(t *testing.T) {
 	args := WriteArgs{
 		Action: "create",
 		Items: []WriteItem{
-			{SpaceID: "~s", Title: "Page One"},
-			{SpaceID: "~s", Title: "Page Two"},
-			{SpaceID: "~s", Title: "Page Three"},
+			{SpaceID: "1", Title: "Page One"},
+			{SpaceID: "1", Title: "Page Two"},
+			{SpaceID: "1", Title: "Page Three"},
 		},
 	}
 	result, _, err := h.handleWrite(context.Background(), nil, args)
@@ -455,7 +455,7 @@ func TestWriteCreate_RestoresMacrosFromSourcePage(t *testing.T) {
 	_ = h.processPage(context.Background(), page)
 
 	_, err := h.writeCreate(context.Background(), WriteItem{
-		SpaceID: "DEV",
+		SpaceID: "1",
 		Title:   "Copy of Source",
 		Body:    "Text.\n\n<!-- macro:m1 -->\n> **Info:** Original note.\n",
 		PageID:  "A",
@@ -728,7 +728,7 @@ func TestWriteCreate_ClientError(t *testing.T) {
 			return nil, assert.AnError
 		},
 	}}
-	_, err := h.writeCreate(context.Background(), WriteItem{SpaceID: "s1", Title: "T"}, false)
+	_, err := h.writeCreate(context.Background(), WriteItem{SpaceID: "1", Title: "T"}, false)
 	require.Error(t, err)
 }
 
@@ -955,7 +955,7 @@ func TestHandleWrite_FieldValidation(t *testing.T) {
 
 	t.Run("comment_type on create errors", func(t *testing.T) {
 		h := &handlers{client: &mockClient{}}
-		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{SpaceID: "s", Title: "t", CommentType: "footer"}, false)
+		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{SpaceID: "1", Title: "t", CommentType: "footer"}, false)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "comment_type")
 	})
@@ -969,7 +969,7 @@ func TestHandleWrite_FieldValidation(t *testing.T) {
 
 	t.Run("new_heading is rejected by every action but append", func(t *testing.T) {
 		items := map[string]WriteItem{
-			"create":        {SpaceID: "s", Title: "t"},
+			"create":        {SpaceID: "1", Title: "t"},
 			"update":        {PageID: "1", VersionNumber: 1},
 			"delete":        {PageID: "1"},
 			"comment":       {PageID: "1", Body: "hi"},
@@ -998,7 +998,7 @@ func TestHandleWrite_FieldValidation(t *testing.T) {
 
 	t.Run("parent_comment_id on create errors", func(t *testing.T) {
 		h := &handlers{client: &mockClient{}}
-		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{SpaceID: "s", Title: "t", ParentCommentID: "9"}, false)
+		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{SpaceID: "1", Title: "t", ParentCommentID: "9"}, false)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "parent_comment_id")
 	})
@@ -1018,7 +1018,7 @@ func TestHandleWrite_FieldValidation(t *testing.T) {
 				},
 			},
 		}
-		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{SpaceID: "s", Title: "t", ParentID: "9"}, false)
+		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{SpaceID: "1", Title: "t", ParentID: "9"}, false)
 		require.NoError(t, err)
 	})
 
@@ -1034,7 +1034,7 @@ func TestHandleWrite_FieldValidation(t *testing.T) {
 			},
 		}
 		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{
-			SpaceID: "s", Title: "t", PageID: "12345", Body: "Text.\n\n<!-- macro:m1 -->\n",
+			SpaceID: "1", Title: "t", PageID: "12345", Body: "Text.\n\n<!-- macro:m1 -->\n",
 		}, false)
 		require.NoError(t, err, "page_id names the source page whose macro registry to reuse — create's handler genuinely reads it when the body carries a macro sentinel")
 	})
@@ -1042,7 +1042,7 @@ func TestHandleWrite_FieldValidation(t *testing.T) {
 	t.Run("page_id on create without a macro sentinel body errors", func(t *testing.T) {
 		h := &handlers{client: &mockClient{}} // no Fn set — a client call would panic
 		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{
-			SpaceID: "s", Title: "t", PageID: "12345", Body: "Plain body, no macros.",
+			SpaceID: "1", Title: "t", PageID: "12345", Body: "Plain body, no macros.",
 		}, false)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "page_id")
@@ -1051,7 +1051,7 @@ func TestHandleWrite_FieldValidation(t *testing.T) {
 	t.Run("page_id on create with no body errors", func(t *testing.T) {
 		h := &handlers{client: &mockClient{}} // no Fn set — a client call would panic
 		_, err := h.dispatchWriteItem(context.Background(), "create", WriteItem{
-			SpaceID: "s", Title: "t", PageID: "12345",
+			SpaceID: "1", Title: "t", PageID: "12345",
 		}, false)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "page_id")
@@ -1213,4 +1213,3 @@ func TestHandleWrite_CacheEviction(t *testing.T) {
 	_, ok = h.cache.get("42")
 	assert.False(t, ok)
 }
-

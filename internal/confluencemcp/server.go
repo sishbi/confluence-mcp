@@ -30,7 +30,7 @@ var writeTool = &mcp.Tool{
 	Description: `Modify Confluence data. Batch-first: pass an array of items even for single operations.
 
 Actions:
-- create: Create pages. Each item needs: space_id, title. Optional: body (Markdown), parent_id, status (current/draft), page_id (source page whose macro registry to reuse when body carries <!-- macro:mN --> sentinels).
+- create: Create pages. Each item needs: space_id (numeric space id or space key, e.g. "DOCS"; a key is resolved to its id), title. Optional: body (Markdown), parent_id, status (current/draft), page_id (source page whose macro registry to reuse when body carries <!-- macro:mN --> sentinels).
 - update: Update pages. Each item needs: page_id, title, version_number. Optional: body (Markdown), status. Replaces the full body.
 - append: Insert or replace a fragment in an existing page WITHOUT sending the full body — the server splices it into the current storage and writes the merged result. ~100× smaller than update for typical edits.
   Required: page_id, body (Markdown by default; storage if format="storage"). Optional: position (default "end"), version_number (optimistic concurrency), heading, include_subsections, new_heading.

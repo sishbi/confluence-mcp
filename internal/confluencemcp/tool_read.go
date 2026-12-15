@@ -630,7 +630,7 @@ func (h *handlers) readSpaces(ctx context.Context, args ReadArgs) (*mcp.CallTool
 	var sb strings.Builder
 	sb.WriteString("**Spaces:**\n\n")
 	for _, s := range spaces {
-		fmt.Fprintf(&sb, "- **%s** (%s) — %s\n", s.Name, s.Key, s.Type)
+		fmt.Fprintf(&sb, "- **%s** (key: %s, id: %s) — %s\n", s.Name, s.Key, s.ID, s.Type)
 	}
 
 	if nextToken != "" {
