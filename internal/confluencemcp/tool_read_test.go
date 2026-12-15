@@ -138,7 +138,7 @@ func TestHandleRead_PageByURL(t *testing.T) {
 				return &confluence.Page{
 					ID:    "4125687814",
 					Title: "Test Page",
-					Body: confluence.PageBody{Storage: confluence.StorageBody{Value: "<p>Content</p>"}},
+					Body:  confluence.PageBody{Storage: confluence.StorageBody{Value: "<p>Content</p>"}},
 				}, nil
 			},
 		},
@@ -157,7 +157,7 @@ func TestHandleRead_URLWithCommentID_PageNotCached(t *testing.T) {
 				return &confluence.Page{
 					ID:    "123",
 					Title: "Test Page",
-					Body: confluence.PageBody{Storage: confluence.StorageBody{Value: "<p>Page content</p>"}},
+					Body:  confluence.PageBody{Storage: confluence.StorageBody{Value: "<p>Page content</p>"}},
 				}, nil
 			},
 			GetFooterCommentFn: func(ctx context.Context, commentID string) (*confluence.Comment, error) {
