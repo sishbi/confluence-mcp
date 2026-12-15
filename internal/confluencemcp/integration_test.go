@@ -380,7 +380,7 @@ func TestIntegration_ReadPageByURL_WithComment(t *testing.T) {
 	assert.False(t, result.IsError)
 	text := result.Content[0].(*mcp.TextContent).Text
 	// Both page and comment should appear
-	assert.Contains(t, text, "diagram")    // from the comment
+	assert.Contains(t, text, "diagram")      // from the comment
 	assert.Contains(t, text, "Architecture") // from the page
 }
 

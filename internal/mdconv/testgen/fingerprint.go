@@ -18,8 +18,8 @@ var gmParser = goldmark.New().Parser()
 // ContentFingerprint captures the semantic structure of a document,
 // enabling round-trip verification without byte-level equality.
 type ContentFingerprint struct {
-	TextHash       [32]byte                      // SHA256 of all text content concatenated
-	HeadingCount   [6]int                        // count by level (h1=index 0 .. h6=index 5)
+	TextHash       [32]byte // SHA256 of all text content concatenated
+	HeadingCount   [6]int   // count by level (h1=index 0 .. h6=index 5)
 	CodeBlockCount int
 	LinkCount      int
 	ListItemCount  int

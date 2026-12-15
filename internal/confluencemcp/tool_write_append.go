@@ -272,4 +272,3 @@ func positionLabel(position string) string {
 	}
 	return position
 }
-

@@ -97,4 +97,3 @@ func firstDiffOffset(a, b string) int {
 	}
 	return -1
 }
-

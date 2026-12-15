@@ -174,7 +174,6 @@ func TestExtractMacros_CodeMacro_NotExtracted(t *testing.T) {
 	assert.Equal(t, CategoryOpaque, registry.Entries[0].Category)
 }
 
-
 func TestRenumberMacroMarkers_DocumentOrder(t *testing.T) {
 	md := "<!-- macro:m2 -->\n\n> **Info:** one\n\n" +
 		"<!-- macro:m3 -->[Status]\n\n" +
