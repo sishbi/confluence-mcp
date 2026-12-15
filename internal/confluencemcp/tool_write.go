@@ -238,8 +238,13 @@ func (h *handlers) writeCreate(ctx context.Context, item WriteItem, dryRun bool)
 		return "", fmt.Errorf(`page_id is only valid for action "create" when body carries <!-- macro:mN --> sentinels (it names the source page whose macro registry to reuse) — drop it, or use action "update" to modify an existing page`)
 	}
 
+	spaceID, err := h.resolveSpaceID(ctx, item.SpaceID)
+	if err != nil {
+		return "", err
+	}
+
 	payload := map[string]any{
-		"spaceId": item.SpaceID,
+		"spaceId": spaceID,
 		"title":   item.Title,
 	}
 	if item.Body != "" {

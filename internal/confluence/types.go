@@ -106,6 +106,7 @@ type ListOptions struct {
 	Cursor           string
 	BodyFormat       string
 	ResolutionStatus []string
+	Keys             []string
 }
 
 // Resolution status values for inline comment filtering, per the Confluence

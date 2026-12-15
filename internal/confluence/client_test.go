@@ -950,6 +950,11 @@ func TestBuildQuery(t *testing.T) {
 			},
 			want: "?limit=10&cursor=next-cursor&body-format=storage&resolution-status=open&resolution-status=resolved",
 		},
+		{
+			name: "space keys repeat the param and are escaped",
+			opts: &ListOptions{Keys: []string{"DOCS", "~user&x"}},
+			want: "?keys=DOCS&keys=~user%26x",
+		},
 	}
 
 	for _, tt := range tests {

@@ -205,6 +205,9 @@ func buildQuery(opts *ListOptions) string {
 	for _, status := range opts.ResolutionStatus {
 		parts = append(parts, "resolution-status="+url.QueryEscape(status))
 	}
+	for _, key := range opts.Keys {
+		parts = append(parts, "keys="+url.QueryEscape(key))
+	}
 	if len(parts) == 0 {
 		return ""
 	}

@@ -77,7 +77,7 @@ func TestNewServer_InstructionsWithoutUser(t *testing.T) {
 func TestNewServer_CallReadTool(t *testing.T) {
 	s := NewServer(&mockClient{
 		GetSpacesFn: func(ctx context.Context, opts *confluence.ListOptions) ([]confluence.Space, string, error) {
-			return []confluence.Space{{ID: "1", Key: "DEV", Name: "Development"}}, "", nil
+			return []confluence.Space{{ID: "123456", Key: "DEV", Name: "Development"}}, "", nil
 		},
 	}, nil, nil)
 
@@ -94,7 +94,7 @@ func TestNewServer_CallReadTool(t *testing.T) {
 	assert.False(t, result.IsError)
 	require.NotEmpty(t, result.Content)
 	text := result.Content[0].(*mcp.TextContent).Text
-	assert.Contains(t, text, "DEV")
+	assert.Contains(t, text, "key: DEV, id: 123456")
 	assert.Contains(t, text, "Development")
 }
 
