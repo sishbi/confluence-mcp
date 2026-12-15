@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.16](https://github.com/sishbi/confluence-mcp/compare/v0.0.15...v0.0.16) (2026-12-15)
+
+
+### Features
+
+* accept a space key in confluence_write create ([#45](https://github.com/sishbi/confluence-mcp/issues/45)) ([2302423](https://github.com/sishbi/confluence-mcp/commit/23024233b4ba8e6cebc36aa6926425512b7d7dea))
+
 ## [0.0.15](https://github.com/sishbi/confluence-mcp/compare/v0.0.14...v0.0.15) (2026-09-15)
 
 
