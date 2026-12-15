@@ -4,25 +4,25 @@ cask "confluence-mcp" do
     run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "confluence-mcp"], chdir: "."
   end if OS.mac?
 
-  version "0.0.15"
+  version "0.0.16"
 
   on_macos do
     on_arm do
-      sha256 "038996db7ed4d85de2b23d31c4084d567e8069f753338f0d0dabf04d921f70f9"
+      sha256 "1db5cdd18796abfd58069bcbb310c60935ef937d8712290d3acc588e9d30a928"
       url "https://github.com/sishbi/confluence-mcp/releases/download/v#{version}/confluence-mcp_darwin_arm64.tar.gz"
     end
     on_intel do
-      sha256 "4b746c47027452a711f8d75b1232fefea545601f6437338c71f60c5cd043e12b"
+      sha256 "8f952656a06bbc2760826a3d7273c47f301c2808176c3d200995eb4cd0857a12"
       url "https://github.com/sishbi/confluence-mcp/releases/download/v#{version}/confluence-mcp_darwin_amd64.tar.gz"
     end
   end
   on_linux do
     on_arm do
-      sha256 "eda1e78520c465a6891205439ce729face44f961c073e508538e740ea8d04cd7"
+      sha256 "ef48b38ef81ab6a8fd6a5b1bebaa5cf3f4610ae4af3496d9cd8b4276687cb3e4"
       url "https://github.com/sishbi/confluence-mcp/releases/download/v#{version}/confluence-mcp_linux_arm64.tar.gz"
     end
     on_intel do
-      sha256 "a0eee96d28b5a96a6b90dbd776f8f50e7f40b992a04712fbf5122023e0300a0f"
+      sha256 "567792aefba08caf9a8e6ca50e187a4679ad831727a7fdaeb40ec62c2e47b689"
       url "https://github.com/sishbi/confluence-mcp/releases/download/v#{version}/confluence-mcp_linux_amd64.tar.gz"
     end
   end
@@ -37,5 +37,5 @@ cask "confluence-mcp" do
 
   binary "confluence-mcp"
 
-  # No zap stanza required
+  zap :not_required
 end
