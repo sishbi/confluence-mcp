@@ -778,7 +778,7 @@ func TestNew_MissingCredentials(t *testing.T) {
 func TestNew_Defaults(t *testing.T) {
 	c, err := New(Config{URL: "https://example.com", Email: "a@b.com", APIToken: "tok"})
 	require.NoError(t, err)
-	assert.Equal(t, "https://example.com", c.baseURL)
+	assert.Equal(t, "https://example.com", c.BaseURL())
 	assert.Equal(t, 0, c.cfg.MaxRetries) // 0 is valid, not overridden
 }
 

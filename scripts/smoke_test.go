@@ -1,9 +1,12 @@
 //go:build smoke
 
-// Run with: go test -tags smoke -v ./scripts/ -timeout 60s
+// Run with: go test -tags smoke -v ./scripts/ -timeout 120s
 //
 // Required env vars:
-//   CONFLUENCE_URL, CONFLUENCE_EMAIL, CONFLUENCE_API_TOKEN
+//   CONFLUENCE_URL, CONFLUENCE_EMAIL, and CONFLUENCE_API_TOKEN or CONFLUENCE_API_TOKEN_CMD
+//
+// Optional env vars:
+//   CONFLUENCE_TOKEN_TYPE — classic (default) or scoped
 //
 // Optional env vars (enable page-specific tests):
 //   SMOKE_PAGE_ID     — a page ID to read/inspect
@@ -23,8 +26,10 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -50,6 +55,18 @@ func smokeCommentID() string { return os.Getenv("SMOKE_COMMENT_ID") }
 // smokeCommentURL returns a page URL with focusedCommentId for comment testing.
 func smokeCommentURL() string { return os.Getenv("SMOKE_COMMENT_URL") }
 
+// smokeTokens is shared by every test so a token command (for example the
+// 1Password CLI) runs once per suite, not once per test.
+var smokeTokens = sync.OnceValue(func() confluence.TokenSource {
+	if token := os.Getenv("CONFLUENCE_API_TOKEN"); token != "" {
+		return confluence.NewStaticToken(token)
+	}
+	if cmd := os.Getenv("CONFLUENCE_API_TOKEN_CMD"); cmd != "" {
+		return confluence.NewCommandToken("sh", "-c", cmd)
+	}
+	return confluence.NewKeychainToken(os.Getenv("CONFLUENCE_EMAIL"))
+})
+
 // liveEnv holds the shared connection state for smoke tests.
 type liveEnv struct {
 	session *mcp.ClientSession
@@ -62,17 +79,20 @@ func newLiveEnv(t *testing.T) *liveEnv {
 	url := os.Getenv("CONFLUENCE_URL")
 	email := os.Getenv("CONFLUENCE_EMAIL")
 	token := os.Getenv("CONFLUENCE_API_TOKEN")
+	tokenCmd := os.Getenv("CONFLUENCE_API_TOKEN_CMD")
 
-	if url == "" || email == "" || token == "" {
-		t.Fatal("CONFLUENCE_URL, CONFLUENCE_EMAIL, and CONFLUENCE_API_TOKEN must be set")
+	// With no token variable the suite reads the macOS Keychain, as the server does.
+	if url == "" || email == "" || (token == "" && tokenCmd == "" && runtime.GOOS != "darwin") {
+		t.Fatal("CONFLUENCE_URL, CONFLUENCE_EMAIL, and CONFLUENCE_API_TOKEN or CONFLUENCE_API_TOKEN_CMD must be set")
 	}
 
 	client, err := confluence.New(confluence.Config{
-		URL:        url,
-		Email:      email,
-		APIToken:   token,
-		MaxRetries: 2,
-		BaseDelay:  time.Second,
+		URL:         url,
+		Email:       email,
+		TokenSource: smokeTokens(),
+		TokenType:   confluence.TokenType(os.Getenv("CONFLUENCE_TOKEN_TYPE")),
+		MaxRetries:  2,
+		BaseDelay:   time.Second,
 	})
 	require.NoError(t, err, "creating Confluence client")
 

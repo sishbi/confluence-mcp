@@ -19,7 +19,14 @@ set -euo pipefail
 # Required env vars (set in your shell profile or .envrc):
 #   CONFLUENCE_URL        e.g. https://your-instance.atlassian.net
 #   CONFLUENCE_EMAIL      e.g. you@example.com
-#   CONFLUENCE_API_TOKEN  your Confluence API token
+#
+# Token, first one set wins (Docker mode needs CONFLUENCE_API_TOKEN):
+#   CONFLUENCE_API_TOKEN      your Confluence API token
+#   CONFLUENCE_API_TOKEN_CMD  shell command that prints the token, run at the first tool call
+#   (neither, macOS only)     Keychain item: service confluence-mcp, account CONFLUENCE_EMAIL
+#
+# Optional env vars:
+#   CONFLUENCE_TOKEN_TYPE  classic (default) or scoped
 #
 # Optional env vars (Docker mode):
 #   CONFLUENCE_MCP_IMAGE  override image (default: sishbi/confluence-mcp:latest)
@@ -68,13 +75,22 @@ if [[ "$ACTION" == "remove" ]]; then
 fi
 
 # Validate env vars.
-for var in CONFLUENCE_URL CONFLUENCE_EMAIL CONFLUENCE_API_TOKEN; do
+for var in CONFLUENCE_URL CONFLUENCE_EMAIL; do
     # shellcheck disable=SC2296
     if [[ -z "${(P)var:-}" ]]; then
         echo "ERROR: $var is not set" >&2
         exit 1
     fi
 done
+if [[ -z "${CONFLUENCE_API_TOKEN:-}" ]]; then
+    if [[ "$MODE" == "docker" ]]; then
+        echo "ERROR: CONFLUENCE_API_TOKEN is not set (Docker mode cannot run a token command or read the Keychain)" >&2
+        exit 1
+    elif [[ -z "${CONFLUENCE_API_TOKEN_CMD:-}" && "$(uname)" != "Darwin" ]]; then
+        echo "ERROR: CONFLUENCE_API_TOKEN or CONFLUENCE_API_TOKEN_CMD is not set" >&2
+        exit 1
+    fi
+fi
 
 # Native mode builds the binary; Docker mode relies on a pulled/built image;
 # brew mode resolves the installed binary on PATH.
@@ -101,10 +117,15 @@ typeset -a env_args
 env_args=(
     -e "CONFLUENCE_URL=$CONFLUENCE_URL"
     -e "CONFLUENCE_EMAIL=$CONFLUENCE_EMAIL"
-    -e "CONFLUENCE_API_TOKEN=$CONFLUENCE_API_TOKEN"
     -e "CONFLUENCE_MCP_LOG_LEVEL=$LOG_LEVEL"
     -e "CONFLUENCE_MCP_LOG_FILE=$LOG_FILE"
 )
+for var in CONFLUENCE_API_TOKEN CONFLUENCE_API_TOKEN_CMD CONFLUENCE_TOKEN_TYPE; do
+    # shellcheck disable=SC2296
+    if [[ -n "${(P)var:-}" ]]; then
+        env_args+=(-e "$var=${(P)var}")
+    fi
+done
 if [[ -n "${CONFLUENCE_MCP_IMAGE:-}" ]]; then
     env_args+=(-e "CONFLUENCE_MCP_IMAGE=$CONFLUENCE_MCP_IMAGE")
 fi

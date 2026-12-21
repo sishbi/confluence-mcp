@@ -12,6 +12,7 @@ set -euo pipefail
 #   CONFLUENCE_API_TOKEN  your Confluence API token
 #
 # Optional env vars:
+#   CONFLUENCE_TOKEN_TYPE classic (default) or scoped
 #   CONFLUENCE_MCP_IMAGE  override the image (default: sishbi/confluence-mcp:latest)
 
 IMAGE="${CONFLUENCE_MCP_IMAGE:-sishbi/confluence-mcp:latest}"
@@ -32,4 +33,5 @@ exec docker run -i --rm \
     -e "CONFLUENCE_URL=$CONFLUENCE_URL" \
     -e "CONFLUENCE_EMAIL=$CONFLUENCE_EMAIL" \
     -e "CONFLUENCE_API_TOKEN=$CONFLUENCE_API_TOKEN" \
+    -e "CONFLUENCE_TOKEN_TYPE=${CONFLUENCE_TOKEN_TYPE:-classic}" \
     "$IMAGE" -log-level "$LOG_LEVEL" "$@" 2>>"$LOG_FILE"
