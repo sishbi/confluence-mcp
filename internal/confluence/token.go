@@ -18,7 +18,8 @@ const (
 	tokenCommandWaitDelay = time.Second
 
 	keychainFailureHint = "no API token in the macOS Keychain: set CONFLUENCE_API_TOKEN or CONFLUENCE_API_TOKEN_CMD, " +
-		"or store one with: security add-generic-password -s " + keychainService + " -a <email> -w"
+		"or copy the token and store it with: security add-generic-password -U -s " + keychainService +
+		` -a <email> -w "$(pbpaste)"`
 )
 
 // TokenSource supplies the API token for each request.

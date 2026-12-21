@@ -122,9 +122,12 @@ Sources 2 and 3 keep the token out of your shell profile and MCP client configur
 # 1Password CLI. Use the item ID if the item name contains brackets.
 export CONFLUENCE_API_TOKEN_CMD="op read 'op://<vault>/<item>/credential'"
 
-# macOS Keychain: store the token once. The command asks for the token.
-security add-generic-password -s confluence-mcp -a "$CONFLUENCE_EMAIL" -w
+# macOS Keychain: copy the token to the clipboard, then store it once.
+# -U replaces an existing item.
+security add-generic-password -U -s confluence-mcp -a "$CONFLUENCE_EMAIL" -w "$(pbpaste)"
 ```
+
+Do not use `-w` with no value. Its prompt keeps only the first 128 characters, and an Atlassian API token is longer.
 
 - If a request returns 401, the server reads the token again on the next request, so a replaced token needs no restart.
 - With sources 2 and 3 the server does not contact Confluence at startup. After the first successful request it saves your display name and account ID (no secret) to `current-user.json` in the `confluence-mcp` folder of your user cache directory, and uses it at the next start to name the current user in the server instructions.
