@@ -82,13 +82,26 @@ task build              # produces bin/confluence-mcp
 
 ### 3. Configure
 
-Set the required environment variables:
+Set the environment variables:
 
 ```bash
 export CONFLUENCE_URL="https://your-domain.atlassian.net"
 export CONFLUENCE_EMAIL="you@example.com"
-export CONFLUENCE_API_TOKEN="your-api-token"
+# Preferred: a command that prints the token (here, the 1Password CLI).
+export CONFLUENCE_API_TOKEN_CMD="op read 'op://<vault>/<item>/credential'"
 ```
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `CONFLUENCE_URL` | Yes | Your site URL. |
+| `CONFLUENCE_EMAIL` | Yes | The email address of your Atlassian account. |
+| `CONFLUENCE_API_TOKEN_CMD` | One token source | A shell command that prints the API token. Prefer this to `CONFLUENCE_API_TOKEN`, because the token is not stored in plain text. |
+| `CONFLUENCE_API_TOKEN` | One token source | The API token in plain text. Use it only where no command can run, for example in Docker. If both token variables are set, the server uses this one. Unset it to use the command. |
+| `CONFLUENCE_TOKEN_TYPE` | No | `classic` (default) or `scoped`. See [Scoped API token](#scoped-api-token-optional). |
+| `CONFLUENCE_MCP_LOG_FILE` | No | Log file when you install with `scripts/install-mcp.sh` or run `scripts/docker-run.sh`. Default `/tmp/confluence-mcp.log`. The binary does not read it. |
+| `CONFLUENCE_MCP_IMAGE` | No | Docker image for `scripts/install-mcp.sh --docker` and `scripts/docker-run.sh`. Default `sishbi/confluence-mcp:latest`. The binary does not read it. |
+
+On macOS you can set no token variable and keep the token in the Keychain. See [Where the token comes from](#where-the-token-comes-from).
 
 #### Scoped API token (optional)
 
