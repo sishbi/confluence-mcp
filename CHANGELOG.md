@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.17](https://github.com/sishbi/confluence-mcp/compare/v0.0.16...v0.0.17) (2026-12-22)
+
+
+### Features
+
+* support scoped API tokens and token commands ([#49](https://github.com/sishbi/confluence-mcp/issues/49)) ([07f7896](https://github.com/sishbi/confluence-mcp/commit/07f78963a3144ab9527164b643406cf9c6df159f))
+
 ## [0.0.16](https://github.com/sishbi/confluence-mcp/compare/v0.0.15...v0.0.16) (2026-12-15)
 
 
