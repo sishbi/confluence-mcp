@@ -4,7 +4,6 @@ package confluence
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,15 +12,25 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 // Config holds the configuration for the Confluence client.
 type Config struct {
-	URL        string
-	Email      string
-	APIToken   string
-	MaxRetries int
+	URL   string
+	Email string
+	// APIToken is used when TokenSource is nil.
+	APIToken    string
+	TokenSource TokenSource
+	// TokenType defaults to TokenTypeClassic.
+	TokenType TokenType
+	// GatewayURL defaults to the Atlassian gateway; tests override it.
+	GatewayURL string
+	// OnFirstSuccess, if set, runs once in its own goroutine after the first
+	// response with a status below 400.
+	OnFirstSuccess func()
+	MaxRetries     int
 	BaseDelay  time.Duration
 	Logger     *slog.Logger
 }
@@ -29,10 +38,15 @@ type Config struct {
 // Client is a Confluence REST API client with retry logic.
 type Client struct {
 	http    http.Client
-	baseURL string
-	auth    string
+	siteURL string
+	tokens  TokenSource
 	cfg     Config
 	log     *slog.Logger
+
+	apiBaseMu sync.Mutex
+	apiBase   string
+
+	firstSuccess sync.Once
 }
 
 // New creates a new Confluence client from the given config.
@@ -40,8 +54,22 @@ func New(cfg Config) (*Client, error) {
 	if cfg.URL == "" {
 		return nil, fmt.Errorf("confluence URL is required")
 	}
-	if cfg.Email == "" || cfg.APIToken == "" {
-		return nil, fmt.Errorf("confluence email and API token are required")
+	if cfg.Email == "" {
+		return nil, fmt.Errorf("confluence email is required")
+	}
+	if cfg.TokenSource == nil {
+		if cfg.APIToken == "" {
+			return nil, fmt.Errorf("confluence API token or token source is required")
+		}
+		cfg.TokenSource = NewStaticToken(cfg.APIToken)
+	}
+	tokenType, err := ParseTokenType(string(cfg.TokenType))
+	if err != nil {
+		return nil, err
+	}
+	cfg.TokenType = tokenType
+	if cfg.GatewayURL == "" {
+		cfg.GatewayURL = defaultGatewayURL
 	}
 	if cfg.MaxRetries < 0 {
 		cfg.MaxRetries = 0
@@ -55,26 +83,50 @@ func New(cfg Config) (*Client, error) {
 		logger = slog.New(slog.DiscardHandler)
 	}
 
-	raw := cfg.Email + ":" + cfg.APIToken
-	auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(raw))
-
 	return &Client{
 		http:    http.Client{Timeout: 30 * time.Second},
-		baseURL: strings.TrimRight(cfg.URL, "/"),
-		auth:    auth,
+		siteURL: strings.TrimRight(cfg.URL, "/"),
+		tokens:  cfg.TokenSource,
 		cfg:     cfg,
 		log:     logger.With("component", "confluence"),
 	}, nil
 }
 
+// apiBaseURL returns the URL that API paths are appended to. A failed lookup
+// is not kept, so the next request tries again.
+func (c *Client) apiBaseURL(ctx context.Context) (string, error) {
+	c.apiBaseMu.Lock()
+	defer c.apiBaseMu.Unlock()
+
+	if c.apiBase != "" {
+		return c.apiBase, nil
+	}
+	do := func(req *http.Request) (*http.Response, error) {
+		return c.retry(ctx, func() (*http.Response, error) { return c.http.Do(req) })
+	}
+	base, err := resolveAPIBase(ctx, do, c.siteURL, strings.TrimRight(c.cfg.GatewayURL, "/"), c.cfg.TokenType)
+	if err != nil {
+		return "", err
+	}
+	c.apiBase = base
+	return base, nil
+}
+
 // doRequest builds and executes an HTTP request.
 func (c *Client) doRequest(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
-	reqURL := c.baseURL + path
-	req, err := http.NewRequestWithContext(ctx, method, reqURL, body)
+	base, err := c.apiBaseURL(ctx)
+	if err != nil {
+		return nil, err
+	}
+	token, err := c.tokens.Token(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("reading API token: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, base+path, body)
 	if err != nil {
 		return nil, fmt.Errorf("creating request: %w", err)
 	}
-	req.Header.Set("Authorization", c.auth)
+	req.SetBasicAuth(c.cfg.Email, token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 
@@ -176,13 +228,30 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body io.Reader
 			"status", resp.StatusCode,
 			"body", body,
 		)
-		return &APIError{StatusCode: resp.StatusCode, Body: body}
+		return c.apiError(resp.StatusCode, body)
+	}
+	if c.cfg.OnFirstSuccess != nil {
+		c.firstSuccess.Do(func() { go c.cfg.OnFirstSuccess() })
 	}
 
 	if target == nil {
 		return nil
 	}
 	return json.NewDecoder(resp.Body).Decode(target)
+}
+
+// apiError builds the error for a 4xx/5xx response. A 401 discards the held
+// token: a command or Keychain source may have a newer one.
+func (c *Client) apiError(status int, body string) *APIError {
+	apiErr := &APIError{StatusCode: status, Body: body}
+	if status == http.StatusUnauthorized {
+		c.tokens.Invalidate()
+	}
+	rejected := status == http.StatusUnauthorized || status == http.StatusForbidden
+	if rejected && c.cfg.TokenType == TokenTypeScoped {
+		apiErr.Hint = scopedTokenHint
+	}
+	return apiErr
 }
 
 // buildQuery constructs a URL query string from ListOptions.
@@ -279,7 +348,7 @@ func (c *Client) GetSpaces(ctx context.Context, opts *ListOptions) ([]Space, str
 
 // BaseURL returns the Confluence host URL (without trailing slash) that the
 // client was configured with.
-func (c *Client) BaseURL() string { return c.baseURL }
+func (c *Client) BaseURL() string { return c.siteURL }
 
 // GetCurrentUser returns the currently authenticated user.
 // Uses the v1 API — there is no v2 equivalent for the current user endpoint.

@@ -25,7 +25,9 @@ Smoke tests (hit live Confluence, build-tag gated so they are excluded from `tas
 go test -tags smoke -v -timeout 120s ./scripts/
 ```
 
-The binary requires three env vars at runtime: `CONFLUENCE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`.
+`scripts/smoke_diag_test.go` holds two diagnostics that time a second write to the same page. They are skipped unless `SMOKE_DIAG=1` is set; run them with `-run TestSmoke_Diag`.
+
+The binary requires `CONFLUENCE_URL` and `CONFLUENCE_EMAIL` at runtime. The token comes from the first source that is set: `CONFLUENCE_API_TOKEN` (read at startup), `CONFLUENCE_API_TOKEN_CMD` (a shell command that prints the token, run at the first tool call), then, on macOS only, the Keychain item with service `confluence-mcp` and account `CONFLUENCE_EMAIL`. `CONFLUENCE_TOKEN_TYPE` is `classic` (default) or `scoped`.
 
 Flags:
 - `--version` prints `version / commit / date / go` (injected via `-ldflags`).
@@ -50,6 +52,10 @@ scripts/                        install-mcp.sh, confluence-mcp-wrapper.sh, smoke
 
 - `internal/confluence/client.go` wraps `net/http` with a `retry()` helper honouring `Retry-After` and handling transient 5xx. No third-party Confluence client library.
 - The client exposes `BaseURL()` and `GetUser()` so the handler layer can resolve mention users and build absolute page URLs.
+- The client keeps two URLs. `BaseURL()` is always the site URL (`CONFLUENCE_URL`) and is only for page links. Requests go to the API base URL, which `endpoint.go` resolves once at the first request: the site URL for a `classic` token, or `https://api.atlassian.com/ex/confluence/{cloudId}` for a `scoped` token (Atlassian accepts a token with scopes only there). The `cloudId` comes from an unauthenticated GET to `{site}/_edge/tenant_info`. Never build a request from `BaseURL()`.
+- `token.go` defines `TokenSource`. The `Authorization` header is built per request from it, never stored. A command or Keychain source runs its command once at the first request, keeps the token in memory, and discards it when a request returns 401 so the next request reads it again. Errors from the command include its stderr and exit code, never its stdout, because stdout is the token. `TestClient_TokenNeverLogged` guards the log output.
+- With a command or Keychain source, `main` must not call Confluence at startup (a 1Password command would show a Touch ID prompt at every session start). It passes the user from `current-user.json` in `os.UserCacheDir()/confluence-mcp` to `NewServer`, or nil on the first start, and `Config.OnFirstSuccess` refreshes that file after the first successful request. The file holds display name and account ID only.
+- A 401 or 403 in `scoped` mode adds a hint to `APIError` (expired token or missing scope). The scope list in `README.md` was checked against the live API; the v1 user endpoints need the classic `read:confluence-user`, not `read:user:confluence`.
 - `internal/confluencemcp/client.go` defines a `ConfluenceClient` interface matching the client methods — handlers depend on this interface; tests use a mock.
 - Tool handlers live in separate files per tool (`tool_read.go`, `tool_write.go`) with corresponding `_test.go` files plus `integration_test.go` (in-process MCP client/server via `NewInMemoryTransports`).
 - A receiving middleware in `server.go` logs every `tools/call` request with tool name, duration, and result size.

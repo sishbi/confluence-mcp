@@ -12,7 +12,7 @@ Give your AI agent full Confluence access with just 2 tools.
 ## Philosophy
 
 - **2 tools, not 72** — the server knows the API so the LLM doesn't have to
-- **Credentials stay local** — Basic auth via env vars, no OAuth dance
+- **Credentials stay local** — Basic auth with an API token from an env var, a command (e.g. 1Password CLI) or the macOS Keychain; no OAuth dance
 - **Smart by default** — long pages are automatically chunked with a table of contents; section requests fetch the page on a cold cache and are served from cache thereafter
 
 ## Features
@@ -82,13 +82,69 @@ task build              # produces bin/confluence-mcp
 
 ### 3. Configure
 
-Set the required environment variables:
+Set the environment variables:
 
 ```bash
 export CONFLUENCE_URL="https://your-domain.atlassian.net"
 export CONFLUENCE_EMAIL="you@example.com"
-export CONFLUENCE_API_TOKEN="your-api-token"
+# Preferred: a command that prints the token (here, the 1Password CLI).
+export CONFLUENCE_API_TOKEN_CMD="op read 'op://<vault>/<item>/credential'"
 ```
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `CONFLUENCE_URL` | Yes | Your site URL. |
+| `CONFLUENCE_EMAIL` | Yes | The email address of your Atlassian account. |
+| `CONFLUENCE_API_TOKEN_CMD` | One token source | A shell command that prints the API token. Prefer this to `CONFLUENCE_API_TOKEN`, because the token is not stored in plain text. |
+| `CONFLUENCE_API_TOKEN` | One token source | The API token in plain text. Use it only where no command can run, for example in Docker. If both token variables are set, the server uses this one. Unset it to use the command. |
+| `CONFLUENCE_TOKEN_TYPE` | No | `classic` (default) or `scoped`. See [Scoped API token](#scoped-api-token-optional). |
+| `CONFLUENCE_MCP_LOG_FILE` | No | Log file when you install with `scripts/install-mcp.sh` or run `scripts/docker-run.sh`. Default `/tmp/confluence-mcp.log`. The binary does not read it. |
+| `CONFLUENCE_MCP_IMAGE` | No | Docker image for `scripts/install-mcp.sh --docker` and `scripts/docker-run.sh`. Default `sishbi/confluence-mcp:latest`. The binary does not read it. |
+
+On macOS you can set no token variable and keep the token in the Keychain. See [Where the token comes from](#where-the-token-comes-from).
+
+#### Scoped API token (optional)
+
+An API token with scopes limits what the token can do and expires in 1 to 365 days.
+
+1. At https://id.atlassian.com/manage-profile/security/api-tokens select **Create API token with scopes**, app **Confluence**, and these scopes:
+   - `read:page:confluence`, `write:page:confluence`, `delete:page:confluence`
+   - `read:comment:confluence`, `write:comment:confluence`
+   - `read:label:confluence`, `write:label:confluence`
+   - `read:space:confluence`, `read:hierarchical-content:confluence`
+   - `read:confluence-user`, `search:confluence` (classic scopes)
+2. Set `CONFLUENCE_TOKEN_TYPE=scoped`. Keep `CONFLUENCE_URL` as your site URL.
+
+For a read-only token, leave out the `write:` and `delete:` scopes. Write actions then fail with a 401 or 403.
+
+With `scoped`, the server reads the site's `cloudId` from `<CONFLUENCE_URL>/_edge/tenant_info` and sends API requests to `https://api.atlassian.com/ex/confluence/<cloudId>`. Atlassian accepts a scoped token only there.
+
+#### Where the token comes from
+
+The server uses the first source that is set:
+
+| Order | Source | When it is read |
+|---|---|---|
+| 1 | `CONFLUENCE_API_TOKEN` | At startup |
+| 2 | `CONFLUENCE_API_TOKEN_CMD`, a shell command that prints the token | At the first tool call |
+| 3 | macOS Keychain, if neither variable is set | At the first tool call |
+
+Sources 2 and 3 keep the token out of your shell profile and MCP client configuration.
+
+```bash
+# 1Password CLI. Use the item ID if the item name contains brackets.
+export CONFLUENCE_API_TOKEN_CMD="op read 'op://<vault>/<item>/credential'"
+
+# macOS Keychain: copy the token to the clipboard, then store it once.
+# -U replaces an existing item.
+security add-generic-password -U -s confluence-mcp -a "$CONFLUENCE_EMAIL" -w "$(pbpaste)"
+```
+
+Do not use `-w` with no value. Its prompt keeps only the first 128 characters, and an Atlassian API token is longer.
+
+- If a request returns 401, the server reads the token again on the next request, so a replaced token needs no restart.
+- With sources 2 and 3 the server does not contact Confluence at startup. After the first successful request it saves your display name and account ID (no secret) to `current-user.json` in the `confluence-mcp` folder of your user cache directory, and uses it at the next start to name the current user in the server instructions.
+- The Docker image has no shell and no Keychain. Use `CONFLUENCE_API_TOKEN` there; `CONFLUENCE_TOKEN_TYPE=scoped` works.
 
 ### 4. Add to Claude Code
 
